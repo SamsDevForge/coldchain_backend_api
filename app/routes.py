@@ -6,6 +6,58 @@ from . import models, schemas, database, websocket, config
 
 router = APIRouter()
 
+def get_critical_parameters(db: Session) -> models.CriticalParameters:
+    params = db.query(models.CriticalParameters).first()
+    if not params:
+        params = models.CriticalParameters()
+        db.add(params)
+        db.commit()
+        db.refresh(params)
+    return params
+
+@router.get("/api/parameters", response_model=schemas.CriticalParametersResponse)
+def read_parameters(db: Session = Depends(database.get_db)):
+    params = get_critical_parameters(db)
+    return schemas.CriticalParametersResponse(
+        id=params.id,
+        storage_1=schemas.StorageParameters(
+            max_temperature=params.storage_1_max_temperature,
+            max_humidity=params.storage_1_max_humidity,
+            max_mq2=params.storage_1_max_mq2,
+            max_mq3=params.storage_1_max_mq3,
+            max_mq135=params.storage_1_max_mq135
+        ),
+        storage_2=schemas.StorageParameters(
+            max_temperature=params.storage_2_max_temperature,
+            max_humidity=params.storage_2_max_humidity,
+            max_mq2=params.storage_2_max_mq2,
+            max_mq3=params.storage_2_max_mq3,
+            max_mq135=params.storage_2_max_mq135
+        )
+    )
+
+@router.post("/api/parameters", response_model=schemas.CriticalParametersResponse)
+def update_parameters(updates: schemas.CriticalParametersUpdate, db: Session = Depends(database.get_db)):
+    params = get_critical_parameters(db)
+    
+    # Update storage 1
+    params.storage_1_max_temperature = updates.storage_1.max_temperature
+    params.storage_1_max_humidity = updates.storage_1.max_humidity
+    params.storage_1_max_mq2 = updates.storage_1.max_mq2
+    params.storage_1_max_mq3 = updates.storage_1.max_mq3
+    params.storage_1_max_mq135 = updates.storage_1.max_mq135
+    
+    # Update storage 2
+    params.storage_2_max_temperature = updates.storage_2.max_temperature
+    params.storage_2_max_humidity = updates.storage_2.max_humidity
+    params.storage_2_max_mq2 = updates.storage_2.max_mq2
+    params.storage_2_max_mq3 = updates.storage_2.max_mq3
+    params.storage_2_max_mq135 = updates.storage_2.max_mq135
+    
+    db.commit()
+    db.refresh(params)
+    return read_parameters(db)
+
 @router.post("/api/telemetry", response_model=schemas.TelemetryResponse)
 async def create_telemetry(telemetry: schemas.TelemetryCreate, db: Session = Depends(database.get_db)):
     db_item = models.Telemetry(
@@ -95,20 +147,46 @@ def get_status(db: Session = Depends(database.get_db)):
             alerts.append("Carrier door is open")
             status = "warning"
             
-        if db_item.storage_1_temperature > config.settings.MAX_TEMP_STORAGE_1:
+        params = get_critical_parameters(db)
+            
+        if db_item.storage_1_temperature > params.storage_1_max_temperature:
             alerts.append(f"Storage 1 temperature is high: {db_item.storage_1_temperature}°C")
             status = "warning"
             
-        if db_item.storage_2_temperature > config.settings.MAX_TEMP_STORAGE_2:
+        if db_item.storage_2_temperature > params.storage_2_max_temperature:
             alerts.append(f"Storage 2 temperature is high: {db_item.storage_2_temperature}°C")
             status = "warning"
             
-        if db_item.storage_1_humidity > config.settings.MAX_HUMIDITY:
+        if db_item.storage_1_humidity > params.storage_1_max_humidity:
             alerts.append(f"Storage 1 humidity is high: {db_item.storage_1_humidity}%")
             status = "warning"
             
-        if db_item.storage_2_humidity > config.settings.MAX_HUMIDITY:
+        if db_item.storage_2_humidity > params.storage_2_max_humidity:
             alerts.append(f"Storage 2 humidity is high: {db_item.storage_2_humidity}%")
+            status = "warning"
+            
+        if db_item.storage_1_mq2 > params.storage_1_max_mq2:
+            alerts.append(f"Storage 1 MQ2 gas level is high: {db_item.storage_1_mq2}")
+            status = "warning"
+            
+        if db_item.storage_2_mq2 > params.storage_2_max_mq2:
+            alerts.append(f"Storage 2 MQ2 gas level is high: {db_item.storage_2_mq2}")
+            status = "warning"
+            
+        if db_item.storage_1_mq3 > params.storage_1_max_mq3:
+            alerts.append(f"Storage 1 MQ3 gas level is high: {db_item.storage_1_mq3}")
+            status = "warning"
+            
+        if db_item.storage_2_mq3 > params.storage_2_max_mq3:
+            alerts.append(f"Storage 2 MQ3 gas level is high: {db_item.storage_2_mq3}")
+            status = "warning"
+            
+        if db_item.storage_1_mq135 > params.storage_1_max_mq135:
+            alerts.append(f"Storage 1 MQ135 gas level is high: {db_item.storage_1_mq135}")
+            status = "warning"
+            
+        if db_item.storage_2_mq135 > params.storage_2_max_mq135:
+            alerts.append(f"Storage 2 MQ135 gas level is high: {db_item.storage_2_mq135}")
             status = "warning"
 
     return schemas.StatusResponse(
