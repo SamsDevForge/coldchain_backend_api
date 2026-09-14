@@ -1,0 +1,38 @@
+from pydantic import BaseModel
+from datetime import datetime
+from typing import Optional, List
+
+class StorageData(BaseModel):
+    temperature: float
+    humidity: float
+    mq2: float
+    mq3: float
+    mq135: float
+
+class CarrierData(BaseModel):
+    door_open: bool
+
+class LocationData(BaseModel):
+    latitude: float
+    longitude: float
+    accuracy: float
+
+class TelemetryCreate(BaseModel):
+    timestamp: datetime
+    storage_1: StorageData
+    storage_2: StorageData
+    carrier: CarrierData
+    location: LocationData
+
+class TelemetryResponse(TelemetryCreate):
+    id: int
+
+    class Config:
+        from_attributes = True
+
+class StatusResponse(BaseModel):
+    status: str
+    alerts: List[str]
+    last_telemetry_timestamp: Optional[datetime]
+    latest_gps_timestamp: Optional[datetime]
+    is_online: bool
