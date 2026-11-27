@@ -1,57 +1,37 @@
-# Cold Storage Carrier Surveillance Backend
+# Cold Storage Carrier Surveillance API
 
-This is a simple FastAPI backend prototype for a single-vehicle Cold Storage Carrier Surveillance system. It accepts telemetry from a Driver App via a REST endpoint, stores it in an SQLite database, and broadcasts it to an Operator App via WebSockets in real-time.
+A FastAPI prototype for one cold-storage vehicle. A driver client submits readings for two storage compartments, the carrier door, and GPS. The API stores records in SQLite, sends live updates to operator clients over WebSockets, and reports stale data or threshold breaches.
 
-## Tech Stack
-- Python 3.9+
-- FastAPI
-- Pydantic
-- SQLAlchemy + SQLite
-- Uvicorn
-- WebSockets
+## Run locally
 
-## Setup and Running Locally
+Use Python 3.9 or newer. From the repository root, create a virtual environment and activate it for your platform.
 
-1. **Clone the repository and navigate to it.**
-2. **Create a virtual environment (optional but recommended):**
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows use `venv\Scripts\activate`
-   ```
-3. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. **Environment Variables:**
-   Copy `.env.example` to `.env` and adjust settings as necessary (e.g., alert thresholds, CORS).
-   ```bash
-   cp .env.example .env
-   ```
-5. **Run the server:**
-   ```bash
-   uvicorn app.main:app --reload
-   ```
-   The backend will be available at `http://127.0.0.1:8000`.
+```bash
+python -m venv .venv
+# macOS/Linux: source .venv/bin/activate
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+```
 
-## API Documentation
-Once the server is running, visit:
-- **Swagger UI:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- **ReDoc:** [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
+Open [Swagger UI](http://127.0.0.1:8000/docs) to submit the sample payload or inspect the schema. [ReDoc](http://127.0.0.1:8000/redoc) provides a read-only reference. Optional CORS and alert defaults are in [`.env.example`](.env.example).
 
-## Endpoints
+## API at a glance
 
-### HTTP REST
-- **POST `/api/telemetry`**: Upload new telemetry data (used by Driver App).
-- **GET `/api/telemetry/latest`**: Fetch the most recent telemetry record.
-- **GET `/api/telemetry/history?limit=10`**: Fetch recent telemetry history.
-- **GET `/api/location`**: Fetch the latest GPS location.
-- **GET `/api/status`**: Fetch the system status and basic alerts (e.g., temperature high, door open, data stale).
-- **GET `/health`**: Health check endpoint.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Check service liveness |
+| POST | `/api/telemetry` | Store a reading and broadcast it |
+| GET | `/api/telemetry/latest` | Read the latest telemetry |
+| GET | `/api/telemetry/history?limit=10` | Read up to 100 recent records |
+| GET | `/api/location` | Read the most recent GPS location |
+| GET | `/api/status` | Check freshness and current alerts |
+| GET / POST | `/api/parameters` | Read or update compartment thresholds |
+| WebSocket | `/ws` | Subscribe to new telemetry |
 
-### WebSocket
-- **WS `/ws`**: Connect to receive live telemetry updates as soon as they are posted. No polling required (used by Operator App).
+`GET /health` confirms the API is running. Use `GET /api/status` to check whether telemetry is current.
 
-## Data Format Example
+## Example telemetry
 
 ```json
 {
@@ -81,13 +61,6 @@ Once the server is running, visit:
 }
 ```
 
-## Deployment to Render
+## Hosting
 
-1. Create a **Web Service** on Render.
-2. Connect your Git repository.
-3. Configure the following:
-   - **Environment**: Python
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-4. Set any required Environment Variables in the Render dashboard (e.g., `CORS_ORIGINS`).
-5. Render will automatically provision an ephemeral disk for SQLite (note that since this is a prototype, SQLite data will be lost on deployments/restarts unless you mount a persistent disk, which is perfectly fine for this prototype phase).
+For a Render web service, use `pip install -r requirements.txt` to build and `uvicorn app.main:app --host 0.0.0.0 --port $PORT` to start. Use a persistent disk and configure the SQLite path accordingly if readings must survive restarts. The prototype routes accept data without authentication, so use a trusted network or add access controls before exposing an instance with real GPS data.
